@@ -163,7 +163,7 @@ function preferenceFor(input: EventTarget | null): PreferenceChange | undefined 
   if (!(input instanceof HTMLInputElement)) return;
   switch (input.name) {
     case 'character':
-      return { kind: 'character', value: input.value === '布布' ? '布布' : '一二' };
+      return { kind: 'character', value: '小刘鸭' };
     case 'alwaysOnTop':
       return { kind: 'alwaysOnTop', value: input.checked };
     case 'keyProjection':

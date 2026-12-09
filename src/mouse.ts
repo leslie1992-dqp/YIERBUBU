@@ -16,7 +16,7 @@ const body = new Path2D(`
 const buttons = new Path2D('M -19 -5 Q 0 -8 19 -5 M 0 -30 V -24 M 0 -12 V -7');
 
 export function mouseGripPoint({ x, y }: MousePosition): MousePosition {
-  // 右爪从画面中间伸向左侧鼠标，落在靠近小熊的一边。
+  // 右爪从画面中间伸向左侧鼠标，落在靠近角色的一边。
   return { x: x + 7, y: y + 5 };
 }
 

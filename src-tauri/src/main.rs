@@ -45,6 +45,9 @@ fn main() {
             desktop::pet_menu_paused,
             #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
             desktop::close_pet_menu,
+            desktop::begin_pet_drag,
+            desktop::drag_pet_by,
+            desktop::js_log,
             #[cfg(target_os = "macos")]
             desktop::set_macos_input,
         ])

@@ -8,6 +8,15 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 extern "C" {
     fn set_pet_overlay(window: *mut std::ffi::c_void, enabled: bool);
     fn install_pet_dock_menu() -> bool;
+    fn watch_pet_space(window: *mut std::ffi::c_void);
+}
+
+/// 让窗口在每次切换桌面空间后重新置前，避免应用未激活时被留在旧空间。
+pub fn watch_space(window: &tauri::WebviewWindow) {
+    if let Ok(native) = window.ns_window() {
+        // SAFETY: 主线程上持有存活的 NSWindow 指针，原生侧只保存并在切空间时使用。
+        unsafe { watch_pet_space(native) };
+    }
 }
 
 pub fn set_overlay(window: &tauri::WebviewWindow, enabled: bool) -> tauri::Result<()> {

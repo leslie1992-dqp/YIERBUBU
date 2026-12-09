@@ -25,19 +25,12 @@ export interface KeyPlacement extends Omit<Key, 'units'> {
 const secondaryHighlight = { released: '#b7dfdf', pressed: '#87cacb' };
 
 const palettes = {
-  一二: {
-    ink: '#58342c', frame: '#edc584', deck: '#f7e7da', side: '#e7d7ca',
-    base: { released: '#fffdf6', pressed: '#e0d1c4' },
-    primary: { released: '#efb1c0', pressed: '#de93a6' },
+  小刘鸭: {
+    ink: '#3b2f2c', frame: '#f0c27a', deck: '#fdf1d8', side: '#ecdcc0',
+    base: { released: '#fffdf6', pressed: '#e6d8c2' },
+    primary: { released: '#f8cf6a', pressed: '#eab04a' },
     secondary: secondaryHighlight,
-    accent: { released: '#f2cc9a', pressed: '#e5b57f' },
-  },
-  布布: {
-    ink: '#343434', frame: '#929292', deck: '#cccccc', side: '#ababab',
-    base: { released: '#eeeeee', pressed: '#cccccc' },
-    primary: { released: '#feca8c', pressed: '#e3ad70' },
-    secondary: secondaryHighlight,
-    accent: { released: '#fff0ae', pressed: '#eacb79' },
+    accent: { released: '#f4a99f', pressed: '#e28b80' },
   },
 };
 
@@ -90,7 +83,7 @@ const capDepth = 4;
 const deckWidth = 15 * unitWidth + padding * 2;
 const deckHeight = rows.length * rowPitch + padding * 2;
 
-// 以键盘后沿中点为锚统一缩放，让后沿仍能贴合小熊的坐姿。
+// 以键盘后沿中点为锚统一缩放，让后沿仍能贴合角色的坐姿。
 const projection = new DOMMatrix()
   .translate(328, 350)
   .scale(0.8)

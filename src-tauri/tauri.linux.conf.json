@@ -3,7 +3,7 @@
     "trayIcon": {
       "id": "pet-tray",
       "iconPath": "icons/yier-tray.png",
-      "tooltip": "一二和布布",
+      "tooltip": "小刘鸭",
       "showMenuOnLeftClick": false
     }
   },

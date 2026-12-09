@@ -182,6 +182,10 @@ h1 {
   cursor: grabbing;
 }
 
+#bear-scene.window-dragging {
+  cursor: grabbing;
+}
+
 #key-projections {
   position: absolute;
   inset: 0;

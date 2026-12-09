@@ -54,3 +54,35 @@ void set_pet_overlay(NSWindow *window, bool enabled) {
     }
     window.collectionBehavior = behavior;
 }
+
+// 切空间后系统可能把窗口留在旧空间，尤其是应用未被激活时。监听空间切换，
+// 主动把桌宠窗口抬到最前，保证它在每个空间都可见。
+static NSWindow *petSpaceWindow = nil;
+
+@interface PetSpaceWatcher : NSObject
++ (void)spaceChanged:(NSNotification *)notification;
+@end
+
+@implementation PetSpaceWatcher
++ (void)spaceChanged:(NSNotification *)notification {
+    (void)notification;
+    NSWindow *window = petSpaceWindow;
+    if (!window) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.06 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [window orderFrontRegardless];
+    });
+}
+@end
+
+void watch_pet_space(NSWindow *window) {
+    petSpaceWindow = window;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [[[NSWorkspace sharedWorkspace] notificationCenter]
+            addObserver:PetSpaceWatcher.class
+               selector:@selector(spaceChanged:)
+                   name:NSWorkspaceActiveSpaceDidChangeNotification
+                 object:nil];
+    });
+}

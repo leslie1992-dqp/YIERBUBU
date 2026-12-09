@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>小刘鸭 · 外形预览</title>
+    <style>
+      body { margin: 0; display: grid; place-items: center; min-height: 100vh; background: #c98f4f; }
+      canvas { width: 600px; height: 500px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c" width="1200" height="1000"></canvas>
+    <script type="module">
+      import { drawLiuya } from '/src/liuya.ts';
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      ctx.scale(2, 2);
+      const pose = { lookX: 0, lookY: 0, blink: 0, bob: 0 };
+      const params = new URLSearchParams(location.search);
+      let still = params.has('still');
+      function frame(t) {
+        ctx.clearRect(0, 0, 600, 500);
+        if (!still) {
+          pose.bob = Math.sin(t / 500) * 2;
+          const phase = (t % 3200) / 3200;
+          pose.blink = phase > 0.94 ? Math.sin((phase - 0.94) / 0.06 * Math.PI) : 0;
+        }
+        drawLiuya(ctx, pose);
+        requestAnimationFrame(frame);
+      }
+      addEventListener('pointermove', e => {
+        const r = canvas.getBoundingClientRect();
+        pose.lookX = ((e.clientX - r.left) / r.width - 0.5) * 2;
+        pose.lookY = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      });
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

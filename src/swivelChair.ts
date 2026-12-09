@@ -19,7 +19,7 @@ const baseColor = '#b2a69d';
 
 const palettes = {
   pink: { shell: '#f2b3b5', lower: '#ffc1c3', crease: '#e4a3a6' },
-  gray: { shell: '#7b6966', lower: '#8b7570', crease: '#63504d' },
+  gray: { shell: '#f3d36a', lower: '#f8e08c', crease: '#dcb94c' },
 } as const;
 
 // 460×410 原图坐标系下的纯矢量转椅部件（缩放 0.30 后与原图 1:1 对齐）。

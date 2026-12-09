@@ -1,4 +1,4 @@
-import type { Character } from './bearScene';
+import type { Character } from './liuya';
 
 interface PetWindow {
   startDragging(): Promise<void>;

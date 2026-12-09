@@ -30,8 +30,7 @@ const MACOS_SETTINGS_HEIGHT: f64 = 722.0;
 #[derive(Clone, Copy, Default, Deserialize, Serialize)]
 pub enum Character {
     #[default]
-    一二,
-    布布,
+    小刘鸭,
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -48,11 +47,11 @@ struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            character: Character::一二,
-            scale: 100,
+            character: Character::小刘鸭,
+            scale: 75,
             opacity: 100,
             always_on_top: true,
-            key_projection: false,
+            key_projection: true,
             devices_face_pet: false,
         }
     }
@@ -163,9 +162,8 @@ impl Desktop {
 
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     pub fn input_enabled(&self) -> bool {
-        self.visible.load(Ordering::Relaxed)
-            && !self.paused.load(Ordering::Relaxed)
-            && !self.settings_focused.load(Ordering::Relaxed)
+        // 只受「隐藏桌宠」和托盘「暂停」控制：切换应用、打开设置窗口都不中断键鼠同步。
+        self.visible.load(Ordering::Relaxed) && !self.paused.load(Ordering::Relaxed)
     }
 
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
@@ -370,6 +368,9 @@ fn show_settings(app: &AppHandle) -> tauri::Result<()> {
         builder.owner_raw(tray_owner(&tray)?)
     };
     let window = builder.build()?;
+    // 构建后再显式设置一次：切换桌面空间、聚焦其他应用时桌宠都保持常驻。
+    #[cfg(target_os = "macos")]
+    let _ = window.set_visible_on_all_workspaces(true);
     window.show()?;
     window.set_focus()
 }
@@ -406,6 +407,158 @@ pub fn with_launch_policy(mut app: App) -> App {
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
     app
+}
+
+pub fn debug_log(message: &str) {
+    use std::io::Write;
+    let Ok(home) = std::env::var("HOME") else { return };
+    let path = std::path::PathBuf::from(home).join("Library/Logs/YIERBUBU-debug.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{message}");
+    }
+}
+
+#[tauri::command]
+pub fn js_log(message: String) {
+    debug_log(&format!("[js] {message}"));
+}
+
+#[cfg(target_os = "macos")]
+fn ensure_all_spaces(window: &tauri::WebviewWindow, reason: &str) -> usize {
+    use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior};
+
+    let Ok(handle) = window.ns_window() else {
+        debug_log("[rust] ns_window 获取失败，跳过 collectionBehavior 设置");
+        return 0;
+    };
+    // SAFETY: ns_window 返回当前 webview 所在的原生 NSWindow，调用发生在主线程。
+    unsafe {
+        let ns_window = &*(handle as *const NSWindow);
+        let before = ns_window.collectionBehavior();
+        let needed = before
+            | NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::Stationary
+            | NSWindowCollectionBehavior::FullScreenAuxiliary;
+        if needed != before {
+            ns_window.setCollectionBehavior(needed);
+            debug_log(&format!(
+                "[rust] {reason}: collectionBehavior {}=>{}",
+                before.0,
+                ns_window.collectionBehavior().0
+            ));
+        }
+        ns_window.collectionBehavior().0
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn join_all_spaces(window: &tauri::WebviewWindow) {
+    ensure_all_spaces(window, "启动");
+}
+
+/// 每秒巡检一次：系统可能在某些操作后重置窗口的空间归属，这里发现就立刻纠正。
+#[cfg(target_os = "macos")]
+fn guard_all_spaces(app: &tauri::AppHandle) {
+    use tauri::Manager;
+
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut last = 0usize;
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            let app = app.clone();
+            let _ = app.clone().run_on_main_thread(move || {
+                if let Some(window) = app.get_webview_window("main") {
+                    let behavior = ensure_all_spaces(&window, "巡检");
+                    if behavior != last {
+                        debug_log(&format!(
+                            "[rust] 巡检 collectionBehavior={behavior} visible={:?}",
+                            window.is_visible()
+                        ));
+                        last = behavior;
+                    }
+                }
+            });
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+static PET_DRAGGING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 原生拖拽：窗口不激活时 WebView 收不到 pointermove，改由后端按全局鼠标位置移动窗口。
+#[tauri::command]
+pub fn begin_pet_drag(app: AppHandle, window: tauri::Window) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::sync::atomic::Ordering as AtomicOrdering;
+
+        if PET_DRAGGING.swap(true, AtomicOrdering::SeqCst) {
+            return Ok(());
+        }
+        let start_cursor = match app.cursor_position() {
+            Ok(position) => position,
+            Err(error) => {
+                PET_DRAGGING.store(false, AtomicOrdering::SeqCst);
+                return Err(error.to_string());
+            }
+        };
+        let start_position = match window.outer_position() {
+            Ok(position) => position,
+            Err(error) => {
+                PET_DRAGGING.store(false, AtomicOrdering::SeqCst);
+                return Err(error.to_string());
+            }
+        };
+        debug_log(&format!(
+            "[rust] beginDrag cursor=({:.1},{:.1}) window=({},{})",
+            start_cursor.x, start_cursor.y, start_position.x, start_position.y
+        ));
+        tauri::async_runtime::spawn(async move {
+            loop {
+                if !left_button_down() {
+                    break;
+                }
+                match app.cursor_position() {
+                    Ok(cursor) => {
+                        let dx = (cursor.x - start_cursor.x).round() as i32;
+                        let dy = (cursor.y - start_cursor.y).round() as i32;
+                        let _ = window.set_position(tauri::PhysicalPosition::new(
+                            start_position.x + dx,
+                            start_position.y + dy,
+                        ));
+                    }
+                    Err(_) => break,
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(8)).await;
+            }
+            debug_log("[rust] drag end");
+            PET_DRAGGING.store(false, AtomicOrdering::SeqCst);
+        });
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn left_button_down() -> bool {
+    use objc2_core_graphics::{CGEventSource, CGEventSourceStateID, CGMouseButton};
+
+    CGEventSource::button_state(CGEventSourceStateID::CombinedSessionState, CGMouseButton::Left)
+}
+
+#[tauri::command]
+pub fn drag_pet_by(window: tauri::Window, dx: f64, dy: f64) -> Result<(), String> {
+    let position = window.outer_position().map_err(|error| error.to_string())?;
+    let target = tauri::PhysicalPosition::new(
+        position.x + dx.round() as i32,
+        position.y + dy.round() as i32,
+    );
+    let result = window.set_position(target).map_err(|error| error.to_string());
+    debug_log(&format!(
+        "[rust] drag dx={dx:.1} dy={dy:.1} from=({},{}) to=({},{}) result={result:?}",
+        position.x, position.y, target.x, target.y
+    ));
+    result
 }
 
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
@@ -460,6 +613,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     config.always_on_top = initial.always_on_top;
     config.visible = false;
     let builder = WebviewWindowBuilder::from_config(app, &config)?;
+    // 主窗口在所有桌面空间（包括全屏应用所在空间）都可见。
     #[cfg(target_os = "macos")]
     let builder = builder.visible_on_all_workspaces(true);
     #[cfg(windows)]
@@ -547,6 +701,13 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "linux")]
     app.manage(crate::pet_input::linux::PetInput::start(app.handle().clone()));
     window.show()?;
+    // 显示之后再设置一次：macOS 在显示窗口时可能重置 collectionBehavior。
+    #[cfg(target_os = "macos")]
+    {
+        join_all_spaces(&window);
+        crate::dock_menu::watch_space(&window);
+        guard_all_spaces(app.handle());
+    }
     #[cfg(windows)]
     match crate::pet_input::PetInput::start(app.handle().clone()) {
         Ok(input) => {
@@ -555,7 +716,14 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         Err(error) => eprintln!("failed to start Windows background input: {error}"),
     }
     #[cfg(target_os = "macos")]
-    macos::sync(app.handle(), macos_input_paused);
+    {
+        let status = macos::sync(app.handle(), macos_input_paused);
+        // 重新签名后输入监控授权会失效，启动时主动把系统弹窗请出来。
+        if matches!(status, InputStatus::NeedsPermission) {
+            macos::request_permission();
+            macos::sync(app.handle(), macos_input_paused);
+        }
+    }
     if let Ok(position) = window.outer_position() {
         remember_position(app.handle(), position);
     }

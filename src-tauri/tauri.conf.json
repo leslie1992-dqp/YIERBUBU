@@ -41,7 +41,7 @@
       "skipTaskbar": true
     }, {
       "label": "settings",
-      "title": "一二和布布 · 设置",
+      "title": "小刘鸭 · 设置",
       "url": "settings.html",
       "create": false,
       "visible": false,
@@ -65,7 +65,7 @@
   "bundle": {
     "active": true,
     "publisher": "YIERBUBU",
-    "shortDescription": "一二和布布桌面宠物",
+    "shortDescription": "小刘鸭桌面宠物",
     "icon": ["icons/icon.png", "icons/icon.ico"]
   }
 }
